@@ -1,0 +1,6 @@
+{
+  "name": "Twin Technologies",
+  "description": "Central Pennsylvania enterprise IT, structured cabling, CCTV, VoIP, POS, and network solutions platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

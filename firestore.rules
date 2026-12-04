@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPortalToken(token) {
+      return token is string && token.size() >= 24 && token.size() <= 128 && token.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedEmail() && request.auth.token.email == 'raccoonmandeej@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp || (val is string && val.size() >= 10 && val.size() <= 40);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'role', 'phone', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.role in ['ADMIN', 'TECH'] &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['primaryContactName', 'email', 'clientType', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'companyName', 'primaryContactName', 'email', 'phone', 'billingAddress',
+          'clientType', 'leadSource', 'internalNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.primaryContactName is string && data.primaryContactName.size() >= 1 && data.primaryContactName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.clientType in ['COMMERCIAL', 'RESIDENTIAL'] &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('billingAddress' in data) || (data.billingAddress is string && data.billingAddress.size() <= 300)) &&
+        (!('leadSource' in data) || (data.leadSource is string && data.leadSource.size() <= 80)) &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 4000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClientSite(data) {
+      return data.keys().hasAll(['clientId', 'siteName', 'address']) &&
+        data.keys().hasOnly([
+          'clientId', 'siteName', 'address', 'city', 'county', 'state', 'zip',
+          'lat', 'lng', 'accessInstructions', 'infrastructureNotes'
+        ]) &&
+        isValidId(data.clientId) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 140 &&
+        data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('county' in data) || (data.county is string && data.county.size() <= 80)) &&
+        (!('state' in data) || (data.state is string && data.state.size() <= 20)) &&
+        (!('zip' in data) || (data.zip is string && data.zip.size() <= 20)) &&
+        (!('lat' in data) || (data.lat is number)) &&
+        (!('lng' in data) || (data.lng is number)) &&
+        (!('accessInstructions' in data) || (data.accessInstructions is string && data.accessInstructions.size() <= 1000)) &&
+        (!('infrastructureNotes' in data) || (data.infrastructureNotes is string && data.infrastructureNotes.size() <= 3000));
+    }
+
+    function isValidJobOrder(data) {
+      return data.keys().hasAll(['referenceCode', 'portalToken', 'contactName', 'email', 'address', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'referenceCode', 'portalToken', 'clientId', 'siteId', 'contactName', 'companyName',
+          'email', 'phone', 'address', 'city', 'county', 'propertyType', 'services',
+          'servicePhase', 'timeline', 'scopeDetails', 'description', 'status', 'priority',
+          'assignedTechId', 'scheduledDate', 'estimatedInternalCost', 'quotedTotal',
+          'depositAmount', 'depositPaid', 'totalPaid', 'adminNotes', 'declineReason',
+          'clientSignatureData', 'signedAt', 'signedByName', 'reviewSubmitted', 'lineItems', 'tasks',
+          'mediaAssets', 'communications', 'lat', 'lng', 'createdAt', 'updatedAt'
+        ]) &&
+        data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 24 &&
+        isValidPortalToken(data.portalToken) &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+        data.status in ['PENDING_REVIEW', 'SITE_SURVEY', 'QUOTED', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'DECLINED'] &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('county' in data) || (data.county is string && data.county.size() <= 80)) &&
+        (!('propertyType' in data) || (data.propertyType is string && data.propertyType.size() <= 60)) &&
+        (!('services' in data) || (data.services is list && data.services.size() <= 10)) &&
+        (!('servicePhase' in data) || (data.servicePhase is string && data.servicePhase.size() <= 80)) &&
+        (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 80)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        (!('priority' in data) || (data.priority in ['NORMAL', 'URGENT', 'EMERGENCY'])) &&
+        (!('quotedTotal' in data) || (data.quotedTotal is number && data.quotedTotal >= 0)) &&
+        (!('estimatedInternalCost' in data) || (data.estimatedInternalCost is number && data.estimatedInternalCost >= 0)) &&
+        (!('depositAmount' in data) || (data.depositAmount is number && data.depositAmount >= 0)) &&
+        (!('totalPaid' in data) || (data.totalPaid is number && data.totalPaid >= 0)) &&
+        (!('depositPaid' in data) || (data.depositPaid is bool)) &&
+        (!('reviewSubmitted' in data) || (data.reviewSubmitted is bool)) &&
+        (!('lat' in data) || (data.lat is number)) &&
+        (!('lng' in data) || (data.lng is number)) &&
+        (!('lineItems' in data) || (data.lineItems is list && data.lineItems.size() <= 40)) &&
+        (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 50)) &&
+        (!('mediaAssets' in data) || (data.mediaAssets is list && data.mediaAssets.size() <= 30)) &&
+        (!('communications' in data) || (data.communications is list && data.communications.size() <= 50)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPortalView(data) {
+      return data.keys().hasAll(['orderId', 'referenceCode', 'contactName', 'address', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'orderId', 'referenceCode', 'contactName', 'companyName', 'address', 'city',
+          'services', 'servicePhase', 'timeline', 'description', 'status', 'scheduledDate',
+          'quotedTotal', 'depositAmount', 'depositPaid', 'totalPaid', 'lineItems', 'tasks',
+          'mediaAssets', 'clientSignatureData', 'signedByName', 'signedAt', 'reviewSubmitted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 24 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+        data.status in ['PENDING_REVIEW', 'SITE_SURVEY', 'QUOTED', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'DECLINED'] &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('services' in data) || (data.services is list && data.services.size() <= 10)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        (!('quotedTotal' in data) || (data.quotedTotal is number && data.quotedTotal >= 0)) &&
+        (!('depositAmount' in data) || (data.depositAmount is number && data.depositAmount >= 0)) &&
+        (!('totalPaid' in data) || (data.totalPaid is number && data.totalPaid >= 0)) &&
+        (!('depositPaid' in data) || (data.depositPaid is bool)) &&
+        (!('clientSignatureData' in data) || (data.clientSignatureData is string && data.clientSignatureData.size() <= 200000)) &&
+        (!('signedByName' in data) || (data.signedByName is string && data.signedByName.size() <= 120)) &&
+        (!('reviewSubmitted' in data) || (data.reviewSubmitted is bool)) &&
+        (!('lineItems' in data) || (data.lineItems is list && data.lineItems.size() <= 40)) &&
+        (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 50)) &&
+        (!('mediaAssets' in data) || (data.mediaAssets is list && data.mediaAssets.size() <= 30)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['reviewerName', 'city', 'serviceCategory', 'rating', 'title', 'body', 'status', 'source', 'createdAt']) &&
+        data.keys().hasOnly([
+          'jobOrderId', 'clientId', 'reviewerName', 'companyName', 'city', 'serviceCategory',
+          'rating', 'title', 'body', 'allowPublicDisplay', 'status', 'isFeatured', 'source',
+          'ownerReply', 'ownerRepliedAt', 'thumbnailUrl', 'createdAt'
+        ]) &&
+        data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 120 &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 140)) &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+        data.serviceCategory is string && data.serviceCategory.size() >= 1 && data.serviceCategory.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        data.status in ['PENDING', 'PUBLISHED', 'PRIVATE_ESCALATION', 'ARCHIVED'] &&
+        data.source in ['PORTAL', 'PUBLIC_FORM', 'GOOGLE_IMPORT', 'LEGACY_IMPORT'] &&
+        (!('allowPublicDisplay' in data) || (data.allowPublicDisplay is bool)) &&
+        (!('isFeatured' in data) || (data.isFeatured is bool)) &&
+        (!('ownerReply' in data) || (data.ownerReply is string && data.ownerReply.size() <= 1500)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRetainer(data) {
+      return data.keys().hasAll(['clientId', 'planName', 'monthlyAmount', 'billingCycle', 'status']) &&
+        data.keys().hasOnly(['clientId', 'companyName', 'planName', 'monthlyAmount', 'billingCycle', 'coveredServices', 'status', 'nextReviewDate', 'notes']) &&
+        isValidId(data.clientId) &&
+        data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 140 &&
+        data.monthlyAmount is number && data.monthlyAmount >= 0 &&
+        data.billingCycle in ['MONTHLY', 'QUARTERLY', 'ANNUAL'] &&
+        data.status in ['ACTIVE', 'PAUSED', 'CANCELLED'] &&
+        (!('coveredServices' in data) || (data.coveredServices is list && data.coveredServices.size() <= 10)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll(['name', 'category', 'defaultUnitPrice', 'defaultUnitCost']) &&
+        data.keys().hasOnly(['name', 'description', 'category', 'defaultUnitPrice', 'defaultUnitCost']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.category in ['LABOR', 'MATERIAL', 'HARDWARE', 'TRAVEL'] &&
+        data.defaultUnitPrice is number && data.defaultUnitPrice >= 0 &&
+        data.defaultUnitCost is number && data.defaultUnitCost >= 0 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500));
+    }
+
+    function isValidPublicSetting(data) {
+      return data.keys().hasAll(['googleReviewUrl', 'companyPhone', 'companyEmail', 'defaultDepositPercent']) &&
+        data.keys().hasOnly(['googleReviewUrl', 'companyPhone', 'companyEmail', 'defaultDepositPercent']) &&
+        data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
+        data.companyPhone is string && data.companyPhone.size() <= 40 &&
+        data.companyEmail is string && data.companyEmail.size() <= 180 &&
+        data.defaultDepositPercent is number && data.defaultDepositPercent >= 0 && data.defaultDepositPercent <= 100;
+    }
+
+    // 4. Collection Match Blocks
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedEmail() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == adminUid;
+      allow delete: if isValidId(adminUid) && isBootstrappedOwner();
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(clientId) && isAdmin() && isValidClient(incoming());
+      allow update: if isValidId(clientId) && isAdmin() && isValidClient(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(clientId) && isAdmin();
+
+      match /sites/{siteId} {
+        allow get: if isValidId(clientId) && isValidId(siteId) && isAdmin();
+        allow list: if isValidId(clientId) && isAdmin();
+        allow create, update: if isValidId(clientId) && isValidId(siteId) && isAdmin() && isValidClientSite(incoming()) && incoming().clientId == clientId;
+        allow delete: if isValidId(clientId) && isValidId(siteId) && isAdmin();
+      }
+    }
+
+    match /jobOrders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidJobOrder(incoming()) && (
+        isAdmin() ||
+        (incoming().status == 'PENDING_REVIEW' && (!('quotedTotal' in incoming()) || incoming().quotedTotal == 0) && (!('depositPaid' in incoming()) || incoming().depositPaid == false))
+      );
+      allow update: if isValidId(orderId) && isAdmin() && isValidJobOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().portalToken == existing().portalToken;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /portalViews/{portalToken} {
+      allow list: if false;
+      allow get: if isValidPortalToken(portalToken);
+      allow create: if isValidPortalToken(portalToken) && isValidPortalView(incoming()) && (
+        isAdmin() ||
+        (incoming().status == 'PENDING_REVIEW' && (!('quotedTotal' in incoming()) || incoming().quotedTotal == 0) && (!('depositPaid' in incoming()) || incoming().depositPaid == false))
+      );
+      allow update: if isValidPortalToken(portalToken) && isValidPortalView(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            (existing().status == 'QUOTED' && incoming().status == 'APPROVED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientSignatureData', 'signedByName', 'signedAt', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['depositPaid', 'totalPaid', 'updatedAt']) &&
+              incoming().totalPaid >= existing().totalPaid) ||
+            (existing().status == 'COMPLETED' && incoming().reviewSubmitted == true &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['reviewSubmitted', 'updatedAt']))
+          )
+        );
+      allow delete: if isValidPortalToken(portalToken) && isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && ((resource != null && existing().status == 'PUBLISHED') || isAdmin());
+      allow list: if existing().status == 'PUBLISHED' || isAdmin();
+      allow create: if isValidId(reviewId) && isValidReview(incoming()) && (
+        isAdmin() ||
+        (
+          !('ownerReply' in incoming()) &&
+          !('ownerRepliedAt' in incoming()) &&
+          (!('isFeatured' in incoming()) || incoming().isFeatured == false) &&
+          (
+            (incoming().rating >= 4 && incoming().status == 'PENDING') ||
+            (incoming().rating <= 3 && incoming().status == 'PRIVATE_ESCALATION')
+          )
+        )
+      );
+      allow update: if isValidId(reviewId) && isAdmin() && isValidReview(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    match /retainers/{retainerId} {
+      allow get: if isValidId(retainerId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(retainerId) && isAdmin() && isValidRetainer(incoming());
+      allow delete: if isValidId(retainerId) && isAdmin();
+    }
+
+    match /serviceCatalog/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(itemId) && isAdmin() && isValidCatalogItem(incoming());
+    }
+
+    match /publicSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidPublicSetting(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}

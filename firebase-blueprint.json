@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Twin Technologies admin or field technician profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["ADMIN", "TECH"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "B2B or residential CRM client account",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 160 },
+        "primaryContactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "billingAddress": { "type": "string", "maxLength": 300 },
+        "clientType": { "type": "string", "enum": ["COMMERCIAL", "RESIDENTIAL"] },
+        "leadSource": { "type": "string", "maxLength": 80 },
+        "internalNotes": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["primaryContactName", "email", "clientType", "createdAt", "updatedAt"]
+    },
+    "ClientSite": {
+      "title": "ClientSite",
+      "description": "Physical site location and infrastructure notes belonging to a client",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "city": { "type": "string", "maxLength": 80 },
+        "county": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 20 },
+        "zip": { "type": "string", "maxLength": 20 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accessInstructions": { "type": "string", "maxLength": 1000 },
+        "infrastructureNotes": { "type": "string", "maxLength": 3000 }
+      },
+      "required": ["clientId", "siteName", "address"]
+    },
+    "JobOrder": {
+      "title": "JobOrder",
+      "description": "Internal Twin Technologies work order and quote record",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "pattern": "^TT-[0-9]{4}-[0-9]{4}$", "maxLength": 24 },
+        "portalToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 24, "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "siteId": { "type": "string", "maxLength": 128 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "city": { "type": "string", "maxLength": 80 },
+        "county": { "type": "string", "maxLength": 80 },
+        "propertyType": { "type": "string", "maxLength": 60 },
+        "services": { "type": "array" },
+        "servicePhase": { "type": "string", "maxLength": 80 },
+        "timeline": { "type": "string", "maxLength": 80 },
+        "scopeDetails": { "type": "object" },
+        "description": { "type": "string", "maxLength": 4000 },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_REVIEW", "SITE_SURVEY", "QUOTED", "APPROVED", "IN_PROGRESS", "COMPLETED", "DECLINED"]
+        },
+        "priority": { "type": "string", "enum": ["NORMAL", "URGENT", "EMERGENCY"] },
+        "assignedTechId": { "type": "string", "maxLength": 128 },
+        "scheduledDate": { "type": "string", "maxLength": 60 },
+        "estimatedInternalCost": { "type": "number" },
+        "quotedTotal": { "type": "number" },
+        "depositAmount": { "type": "number" },
+        "depositPaid": { "type": "boolean" },
+        "totalPaid": { "type": "number" },
+        "adminNotes": { "type": "string", "maxLength": 4000 },
+        "declineReason": { "type": "string", "maxLength": 500 },
+        "clientSignatureData": { "type": "string", "maxLength": 200000 },
+        "signedByName": { "type": "string", "maxLength": 120 },
+        "signedAt": { "type": "string", "maxLength": 60 },
+        "reviewSubmitted": { "type": "boolean" },
+        "lineItems": { "type": "array" },
+        "tasks": { "type": "array" },
+        "mediaAssets": { "type": "array" },
+        "communications": { "type": "array" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceCode", "portalToken", "contactName", "email", "address", "status", "createdAt", "updatedAt"]
+    },
+    "PortalView": {
+      "title": "PortalView",
+      "description": "Token-gated client portal projection keyed by unguessable portalToken",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "referenceCode": { "type": "string", "maxLength": 24 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 250 },
+        "city": { "type": "string", "maxLength": 80 },
+        "services": { "type": "array" },
+        "servicePhase": { "type": "string", "maxLength": 80 },
+        "timeline": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_REVIEW", "SITE_SURVEY", "QUOTED", "APPROVED", "IN_PROGRESS", "COMPLETED", "DECLINED"]
+        },
+        "scheduledDate": { "type": "string", "maxLength": 60 },
+        "quotedTotal": { "type": "number" },
+        "depositAmount": { "type": "number" },
+        "depositPaid": { "type": "boolean" },
+        "totalPaid": { "type": "number" },
+        "clientSignatureData": { "type": "string", "maxLength": 200000 },
+        "signedByName": { "type": "string", "maxLength": 120 },
+        "signedAt": { "type": "string", "maxLength": 60 },
+        "reviewSubmitted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "referenceCode", "contactName", "address", "status", "createdAt", "updatedAt"]
+    },
+    "ClientReview": {
+      "title": "ClientReview",
+      "description": "Client review with moderation status and smart reputation routing",
+      "type": "object",
+      "properties": {
+        "jobOrderId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "reviewerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 140 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "serviceCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rating": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "allowPublicDisplay": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PENDING", "PUBLISHED", "PRIVATE_ESCALATION", "ARCHIVED"] },
+        "isFeatured": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["PORTAL", "PUBLIC_FORM", "GOOGLE_IMPORT", "LEGACY_IMPORT"] },
+        "ownerReply": { "type": "string", "maxLength": 1500 },
+        "ownerRepliedAt": { "type": "string", "maxLength": 60 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewerName", "city", "serviceCategory", "rating", "title", "body", "status", "source", "createdAt"]
+    },
+    "RetainerPlan": {
+      "title": "RetainerPlan",
+      "description": "Recurring maintenance and SLA support retainer",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "monthlyAmount": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL"] },
+        "coveredServices": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "CANCELLED"] },
+        "nextReviewDate": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["clientId", "planName", "monthlyAmount", "billingCycle", "status"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "Reusable quoting line-item catalog entry",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["LABOR", "MATERIAL", "HARDWARE", "TRAVEL"] },
+        "defaultUnitPrice": { "type": "number" },
+        "defaultUnitCost": { "type": "number" }
+      },
+      "required": ["name", "category", "defaultUnitPrice", "defaultUnitCost"]
+    },
+    "PublicSetting": {
+      "title": "PublicSetting",
+      "description": "Non-sensitive public configuration such as Google Review URL and company phone",
+      "type": "object",
+      "properties": {
+        "googleReviewUrl": { "type": "string", "maxLength": 500 },
+        "companyPhone": { "type": "string", "maxLength": 40 },
+        "companyEmail": { "type": "string", "maxLength": 180 },
+        "defaultDepositPercent": { "type": "number" }
+      },
+      "required": ["googleReviewUrl", "companyPhone", "companyEmail", "defaultDepositPercent"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin and technician user accounts"
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Client CRM records"
+    },
+    "/clients/{clientId}/sites/{siteId}": {
+      "schema": { "$ref": "#/entities/ClientSite" },
+      "description": "Client physical site locations"
+    },
+    "/jobOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/JobOrder" },
+      "description": "Work orders and quotes"
+    },
+    "/portalViews/{portalToken}": {
+      "schema": { "$ref": "#/entities/PortalView" },
+      "description": "Token-gated client portal views"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ClientReview" },
+      "description": "Verified client reviews and private escalations"
+    },
+    "/retainers/{retainerId}": {
+      "schema": { "$ref": "#/entities/RetainerPlan" },
+      "description": "Recurring SLA maintenance retainers"
+    },
+    "/serviceCatalog/{itemId}": {
+      "schema": { "$ref": "#/entities/ServiceCatalogItem" },
+      "description": "Reusable service and hardware catalog items"
+    },
+    "/publicSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PublicSetting" },
+      "description": "Publicly readable app configuration"
+    }
+  }
+}
